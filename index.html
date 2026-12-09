@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Hediye</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Dancing+Script:wght@600&family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,900&family=Montserrat:wght@600&family=Mrs+Saint+Delafield&display=swap">
+<style>
+html,body{height:100%;margin:0}
+body{background:#0A1229;color:#FFF6E6;font-family:"Cormorant Garamond",Georgia,serif}
+#lock{height:100%;box-sizing:border-box;padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;background:radial-gradient(120% 80% at 50% 0%,#101B3B,#0A1229)}
+#lock svg{display:block}
+#lock h1{margin:0;font-style:italic;font-weight:500;font-size:clamp(28px,8vw,40px);line-height:1.2;max-width:16ch}
+#lock p{margin:0;font-family:Montserrat,system-ui,sans-serif;font-size:12px;letter-spacing:3px;color:#FFD166;max-width:30ch;line-height:1.6}
+</style>
+</head>
+<body>
+<div id="lock">
+<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 0 L16.600 11.400 L28 14 L16.600 16.600 L14 28 L11.400 16.600 L0 14 L11.400 11.400 Z" fill="#FFD166"/></svg>
+<h1 id="locktitle">Hazırlanıyor…</h1>
+<p id="lockmsg"></p>
+</div>
+<script>
+(async()=>{
+const title=document.getElementById('locktitle'),msg=document.getElementById('lockmsg');
+const locked=()=>{title.textContent='Bu sayfa bir hediyenin parçası.';msg.textContent='AÇMAK İÇİN QR KODUNU OKUT';};
+const h=location.hash.slice(1),which=h.charAt(0),code=h.slice(1);
+if((which!=='a'&&which!=='b')||code.length<20){locked();return;}
+try{
+const bin=atob(code.replace(/-/g,'+').replace(/_/g,'/')),raw=new Uint8Array(bin.length);
+for(let i=0;i<bin.length;i++)raw[i]=bin.charCodeAt(i);
+const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+const open=async name=>{
+const res=await fetch(name,{cache:'no-store'});
+if(!res.ok)throw new Error(name);
+const buf=new Uint8Array(await res.arrayBuffer());
+return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.subarray(0,12)},key,buf.subarray(12)));
+};
+const bundle=JSON.parse(new TextDecoder().decode(await open(which+'.bin')));
+window.MEDIA={};
+await Promise.all(bundle.media.map(async m=>{MEDIA[m.name]=URL.createObjectURL(new Blob([await open(m.file)],{type:m.type}));}));
+const style=document.createElement('style');style.textContent=bundle.css;document.head.appendChild(style);
+document.getElementById('lock').remove();
+document.body.insertAdjacentHTML('afterbegin',bundle.html);
+const script=document.createElement('script');script.textContent=bundle.js;document.body.appendChild(script);
+}catch(e){locked();}
+})();
+</script>
+</body>
+</html>
